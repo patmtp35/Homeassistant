@@ -1,0 +1,87 @@
+id: '1787682497265'
+alias: Zero Export DS3 - Remontée Urgente Décharge MP2
+description: '14/12/2026 V2 (IA): chaque number.set_value n''ecrit que si la nouvelle valeur differe de
+  l''actuelle (slider deja a 500W = pas d''ecriture). Reduit usure flash et charge ECU. Retour arriere:
+  V1. Si le MP2 passe en discharging pendant que le zero export est actif, attend 1 min et si toujours
+  en decharge remonte les sliders DS3 de +80W (reduit de 200W le 14/09/2026 - identifie via logbook comme
+  cause des pics d''export recurrents ~25-35min : le saut de +200W (et le 5156 qui sautait DIRECTEMENT
+  a 500W au lieu de +200W) faisait sur-produire les DS3, creant un export brutal que le Controle Incremental
+  devait ensuite corriger sur ~2min). 5156 utilise maintenant le meme pas proportionnel +80W que les autres,
+  plus de saut direct a 500W. (IA) 09/10/2026 (IA): pas des unites 880VA (2916, 9839) corrige du facteur
+  0.4 comme dans Controle Incremental (+200W au lieu de +80W). 27/11/2026 (IA): migration Docan - SOC
+  repointe sur gx_device_charge_de_la_batterie_cc.'
+triggers:
+- trigger: state
+  entity_id: sensor.gx_device_etat_du_systeme
+  to: discharging
+actions:
+- delay: 00:01:00
+- condition: state
+  entity_id: sensor.gx_device_etat_du_systeme
+  state: discharging
+- condition: state
+  entity_id: input_boolean.zero_export_ds3_actif
+  state: 'on'
+- condition: numeric_state
+  entity_id: sensor.gx_device_charge_de_la_batterie_cc
+  above: 97
+- variables:
+    lim_4541: '{{ states(''number.inverter_XXXXXXX24541_maxpwr'') | float(500) }}'
+    lim_9138: '{{ states(''number.inverter_XXXXXXX59138_maxpwr'') | float(500) }}'
+    lim_2916: '{{ states(''number.inverter_XXXXXXX52916_maxpwr'') | float(500) }}'
+    lim_9839: '{{ states(''number.inverter_XXXXXXX39839_maxpwr'') | float(500) }}'
+    step: 80
+    lim_5156: '{{ states(''number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr'') | float(500) }}'
+    step_880: '{{ (step / 0.4) | round(0) }}'
+- if:
+  - condition: template
+    value_template: '{{ (([20, [500, (lim_4541 + step) | int] | min] | max) | int(0)) != (lim_4541 | int(0))
+      }}'
+  then:
+  - action: number.set_value
+    target:
+      entity_id: number.inverter_XXXXXXX24541_maxpwr
+    data:
+      value: '{{ [20, [500, (lim_4541 + step) | int] | min] | max }}'
+- if:
+  - condition: template
+    value_template: '{{ (([20, [500, (lim_9138 + step) | int] | min] | max) | int(0)) != (lim_9138 | int(0))
+      }}'
+  then:
+  - action: number.set_value
+    target:
+      entity_id: number.inverter_XXXXXXX59138_maxpwr
+    data:
+      value: '{{ [20, [500, (lim_9138 + step) | int] | min] | max }}'
+- if:
+  - condition: template
+    value_template: '{{ (([20, [500, (lim_2916 + step_880) | int] | min] | max) | int(0)) != (lim_2916
+      | int(0)) }}'
+  then:
+  - action: number.set_value
+    target:
+      entity_id: number.inverter_XXXXXXX52916_maxpwr
+    data:
+      value: '{{ [20, [500, (lim_2916 + step_880) | int] | min] | max }}'
+- if:
+  - condition: template
+    value_template: '{{ (([20, [500, (lim_9839 + step_880) | int] | min] | max) | int(0)) != (lim_9839
+      | int(0)) }}'
+  then:
+  - action: number.set_value
+    target:
+      entity_id: number.inverter_XXXXXXX39839_maxpwr
+    data:
+      value: '{{ [20, [500, (lim_9839 + step_880) | int] | min] | max }}'
+- if:
+  - condition: template
+    value_template: '{{ (([20, [500, (lim_5156 + step) | int] | min] | max) | int(0)) != (lim_5156 | int(0))
+      }}'
+  then:
+  - action: number.set_value
+    target:
+      entity_id: number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr
+    data:
+      value: '{{ [20, [500, (lim_5156 + step) | int] | min] | max }}'
+mode: single
+max_exceeded: silent

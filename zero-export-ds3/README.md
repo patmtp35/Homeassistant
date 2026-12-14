@@ -41,3 +41,30 @@ Automations liées, non sauvegardées ici : l'activation saisonnière (du 1er ma
 Version en service depuis le 06/11/2026 (cadence 30 s) et le 27/11/2026 (SOC repointé après la migration batterie). L'historique détaillé est dans la `description` de chaque automation.
 
 Limite connue : chaque cycle hors zone morte réécrit les 5 sliders, même quand ils sont déjà en butée (20 ou 500 W). Chaque écriture prend environ 2,3 s vers l'ECU, et APsystems recommande au moins 300 s entre deux mises à jour (usure flash).
+
+### V2 – 14/12/2026 (`V2/`) : écriture seulement si la valeur change
+
+Seul changement par rapport à V1 : chaque `number.set_value` est maintenant précédé d'une condition qui compare la nouvelle valeur à la valeur actuelle du slider. Le slider n'est réécrit que si elles diffèrent.
+
+- **Contrôle Incrémental** : les 10 écritures des branches baisse et hausse sont protégées. La branche par défaut (remise à 500 W) était déjà protégée globalement depuis le 09/10/2026 et n'a pas changé.
+- **Remontée Urgente** : les 5 écritures sont protégées.
+- Pas, cadence, tampon et conditions sont identiques à V1 : la régulation ne change pas.
+
+Exemple, onduleur 4541, branche baisse :
+
+```yaml
+- if:
+    - condition: template
+      value_template: "{{ (([floor, s4541 - step_down] | max | round(0)) | int(0)) != (s4541 | int(0)) }}"
+  then:
+    - action: number.set_value
+      target: {entity_id: number.inverter_XXXXXXX24541_maxpwr}
+      data:
+        value: "{{ [floor, s4541 - step_down] | max | round(0) }}"
+```
+
+Effet attendu : quand les sliders sont en butée (tous à 500 W avec de l'import, ou à 20 W avec de l'export), il n'y a plus aucune écriture vers l'ECU, contre 5 toutes les 30 s avant. Le reste du temps, rien ne change.
+
+Vérifié le 14/12/2026 : les deux automations se chargent, et les cycles qui suivent se terminent sans erreur. La condition a été testée à la main : elle bloque l'écriture en butée et la laisse passer sinon. L'effet réel sur la régulation ne pourra être vu qu'au retour du zéro export saisonnier (mai).
+
+Retour arrière : réimporter les fichiers de `V1/` (en remettant les numéros de série réels).

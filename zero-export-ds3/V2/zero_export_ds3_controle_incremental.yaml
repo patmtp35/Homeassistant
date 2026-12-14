@@ -1,0 +1,271 @@
+id: '1788177130917'
+alias: ⚡ Zero Export DS3 - Contrôle Incrémental
+description: '14/12/2026 V2 (IA): chaque number.set_value des branches baisse/hausse n''ecrit que si la
+  nouvelle valeur differe de l''actuelle (sliders en butee 20/500W = plus aucune ecriture). Reduit usure
+  flash et charge ECU (avertissement APsystems 300s). Regulation inchangee. Retour arriere: V1 dans github
+  patmtp35/Homeassistant ou backups-automations. 31/08/2026 (IA) : branche hausse aussi declenchee si
+  etat systeme == discharging (meme si grid dans la zone morte), pour eviter que la batterie decharge
+  en plein soleil pendant que les sliders DS3 restent sous-exploites. - boucle rapide 20s basée uniquement
+  sur sensor.gx_device_grid_power_l1, sans dépendre de c1c2 (lag ECU 3-6min). Pas fixes +15/-20W (4541,
+  9138) ; +38/-50W (2916, 9839, corriges du facteur 0.4 des unites 880VA, meme facteur que l''ancienne
+  Limitation Proportionnelle, supprimee). Remplace l''ancienne Limitation Proportionnelle (supprimee depuis:
+  elle n''existe plus dans HA, verifie le 06/11/2026). Ne touche pas Mur Gar Ar (5156, toujours exclu).
+  (IA) 31/08/2026 maj2 (IA): garde-fou securite ajoute en branche prioritaire - si SOC<97, force floor
+  sur les 4 sliders quel que soit le grid, independamment du booleen zero_export_ds3_actif en amont. 31/08/2026
+  maj3 (IA): clause etat==discharging RETIREE de la branche hausse - retour a grid>0 seul. Diagnostic
+  : les micro-flaps float<->discharging (normaux en haut de charge LFP) declenchaient une hausse a chaque
+  flap, meme quelques secondes, causant un dents-de-scie d''export (-700 a -1450W) absent avant cet ajout
+  (fenetre 14h05-14h35 stable en float = zero oscillation). Le vrai cas vise (grosse charge subite forcant
+  MP2 en decharge) reste couvert par automation.zero_export_ds3_remontee_urgente_decharge_mp2 (active,
+  discharging soutenu 1min avant declenchement, bump +200W en une fois, mieux debounce). Idee gardee en
+  reserve si reintegration future : exiger une duree minimale de decharge soutenue plutot que reagir a
+  l''instantane. 01/09/2026 maj4 (IA): cycle allonge de 20s a 45s suite a oscillation croissante observee
+  en milieu de journee (amplitude -650/+680W, cycles rapproches) - hypothese: le temps de stabilisation
+  physique reel des micro-onduleurs DS3 est probablement superieur a 20s, causant un overshoot en cas
+  de commandes trop rapprochees. 02/09/2026 maj5 (IA): variable grid devient intelligente - si MP2 off,
+  bascule sur sensor.cptlinkyshe_power (Linky Shelly independant du MP2) pour maintenir le zero export
+  meme en cas de protection desequilibre batterie. 05/09/2026 maj7 (IA): branche SOC<97 (floor) conditionnee
+  a production ECU > 50W - evite de bloquer les sliders a 20W la nuit quand les DS3 ne produisent rien.
+  05/09/2026 maj8 (IA): branche SOC<97 (floor) conditionnee aussi au boolean zero_export actif - inutile
+  de brider les DS3 a 20W si le zero export est desactive. 05/09/2026 maj9 (IA): suppression branche SOC<97
+  (floor 20W) - redondante avec automation saisonniere qui desactive le boolean si SOC<97, et dangereuse
+  si SOC mal synchronise (ex: 90% en Float = sliders bloques a 20W alors que batteries pleines physiquement).
+  07/09/2026 maj10 (IA): variable grid simplifiee - toujours sensor.cptlinkyshe_power (Linky Shelly, mesure
+  physique directe, maj toutes les secondes). Suppression de la bascule conditionnelle MP2 on/off qui
+  causait un ecart de 165W et des oscillations quand MP2 off. 07/09/2026 maj11 (IA): retour a gx_device_grid_power_l1
+  comme reference grid - cette config marchait bien les 01-03/09. La bascule cptlinkyshe_power a degrade
+  les resultats (ecart 152W, yoyo). 07/09/2026 maj12 (IA): default conditionne au boolean OFF - ne remet
+  plus a 500W si boolean ON + zone morte (causait oscillations : default->500W puis branche baisse->20W
+  en alternance). 08/09/2026 maj13 (IA): tampon dynamique - 300W en absorption (evite yoyo batterie charge/decharge
+  pendant fin de charge), valeur helper (70W) en float/discharging. 08/09/2026 maj14 (IA): tampon absorption
+  abaisse de 300W a 150W. 08/09/2026 maj15 (IA): tampon absorption 150W->120W pour reduire le saut brutal
+  a la transition absorption->float. 10/09/2026 maj16 (IA): ajout 5156 dans le default reset 500W - oubli
+  constate (5156 restait a 20W quand boolean passe a OFF). 12/09/2026 maj17 (IA): pas de HAUSSE devient
+  proportionnel a l''ecart avec le plafond 500W (facteur 0.3, minimum 20W) au lieu de pas fixes +15W/+38W
+  - convergence en ~5-6 cycles (4min) au lieu de 24min pour remonter du plancher au plafond. Facteur DS3
+  880VA (0.4) preserve sur 2916/9839 via division. Pas de BAISSE reste fixe (reactivite prioritaire pour
+  eviter injection). 12/09/2026 maj18 (IA): plafonnement du pas de hausse proportionnel a 80W max (200W
+  pour 880VA) - le pas proportionnel sans plafond causait un pic d''export a -1246W (sliders montes trop
+  vite en une fois, production reelle des onduleurs rattrapant avec retard la nouvelle limite). Garde
+  la convergence rapide en dessous de 80W d''ecart, plafonne au-dela pour eviter les sauts trop violents.
+  12/09/2026 maj19 (IA): integration du 5156 (Mur Gar Ar) dans les branches baisse/hausse - en ete fin
+  d''apres-midi son exposition sud-ouest le fait produire fort et contribuer a l''injection sans regulation.
+  Traite comme 4541/9138 (DS3 standard, pas de facteur 880VA, pas proportionnel plafonne a 80W). Reste
+  dans le default (reset 500W si boolean OFF). 13/09/2026 maj20 (IA): cycle allonge de 45s a 120s (2min)
+  - yoyo continu observe 14h00-14h47 (sliders 20W<->220-420W toutes les 4-5min, grid -900W/+145W) malgre
+  le plafonnement 80W (maj18). Diagnostic : le delai reel de propagation ECU/onduleur depasse 45s, donc
+  chaque jugement portait sur un etat encore en transition, causant une accumulation de hausses non justifiees
+  suivie d''un rattrapage brutal. 90s vise initialement mais time_pattern ne supporte pas les secondes
+  hors 0-59, passage direct a 120s. Laisse le temps a la production de se stabiliser avant le prochain
+  jugement. 13/09/2026 maj21 (IA): RETOUR AUX PAS FIXES + cycle 45s (comme la version d''il y a 15 jours
+  qui marchait bien). Le pas proportionnel (maj17) meme plafonne (maj18) et meme avec cycle allonge a
+  120s (maj20) causait un yoyo continu et confirme (2916 oscillant 120-500W toutes les 2min, grid -580W/+130W
+  en continu de 14h00 a 15h30). step_up fixe = 15W (4541/9138/5156), 38W (2916/9839, =15/0.4). Conserve
+  : grid=gx_device_grid_power_l1 (maj11), tampon dynamique absorption 120W/float 70W (maj13-15), fix default
+  boolean OFF (maj12), integration 5156 (maj19). 13/09/2026 maj22 (IA) TEST : ajout branche 3 ''refresh
+  periodique'' - renvoie la valeur courante des sliders (sans changement) toutes les ~3min quand boolean
+  ON et zone morte, pour tester l''hypothese d''un timeout ECU sur la consigne maxpwr. Hypothese basee
+  sur observation : pics recurrents ~horaires ou PV Aps bondit de ~200W a ~1300W puis redescend progressivement
+  sur ~10min, coincidant avec de longues periodes sans reecriture (zone morte stable). A retirer si l''hypothese
+  est infirmee ou si ca cree de nouveaux problemes (usure flash onduleur si trop frequent - cf avertissement
+  APsystems 300s min entre updates). 14/09/2026 maj23 (IA) RESULTAT TEST maj22 : hypothese timeout ECU
+  INFIRMEE. Un pic identique (-8W -> -667W en 25s puis decroissance ~2min) s''est reproduit vers 16h59
+  malgre la branche refresh active. Branche 3 ''refresh periodique'' RETIREE - n''apporte aucun benefice
+  prouve et ajoute de la charge API inutile sur l''ECU. Decouverte au passage : chaque number.set_value
+  prend ~2.3s de round-trip reel vers l''ECU (5 sliders = ~10s par cycle de baisse/hausse complet). Cause
+  des pics ~horaires toujours non identifiee - a investiguer differemment si le probleme persiste. 09/10/2026
+  maj24 (IA): branche default (boolean OFF) ne reecrit plus 500W que si au moins un slider est sous 500
+  - evitait ~9600 ecritures/jour vers l ECU (5 sliders toutes les 45s, 24h/24). 06/11/2026 maj25 (IA):
+  trigger seconds /45 -> /30. Traces: /45 declenchait aux secondes 0 et 45 (alternance 45s/15s, moyenne
+  30s), jamais un cycle de 45s; un vrai 45s est impossible avec time_pattern. /30 = meme cadence moyenne
+  mais intervalles reguliers (30s > ~11s d''ecriture des 5 sliders). Retour arriere: seconds ''/45''.
+  27/11/2026 (IA): migration Docan - SOC repointe sur gx_device_charge_de_la_batterie_cc.'
+triggers:
+- trigger: time_pattern
+  seconds: /30
+conditions: []
+actions:
+- variables:
+    ceiling: 500
+    floor: 20
+    grid: '{{ states(''sensor.gx_device_grid_power_l1'') | float(0) }}'
+    s2916: '{{ states(''number.inverter_XXXXXXX52916_maxpwr'') | float(500) }}'
+    s4541: '{{ states(''number.inverter_XXXXXXX24541_maxpwr'') | float(500) }}'
+    s9138: '{{ states(''number.inverter_XXXXXXX59138_maxpwr'') | float(500) }}'
+    s9839: '{{ states(''number.inverter_XXXXXXX39839_maxpwr'') | float(500) }}'
+    step_down: 20
+    step_up: 15
+    tampon: '{{ 120 if states(''sensor.gx_device_etat_du_systeme'') == ''absorption'' else states(''input_number.zero_export_tampon_reseau_w'')
+      | float(70) }}'
+    facteur_ds3_880: 0.4
+    step_down_880: '{{ (step_down / facteur_ds3_880) | round(0) }}'
+    step_up_880: '{{ (step_up / facteur_ds3_880) | round(0) }}'
+    etat: '{{ states(''sensor.gx_device_etat_du_systeme'') }}'
+    soc: '{{ states(''sensor.gx_device_charge_de_la_batterie_cc'') | float(100) }}'
+    step_up_9138: 15
+    step_up_880_2916: '{{ (15 / facteur_ds3_880) | round(0) }}'
+    step_up_880_9839: '{{ (15 / facteur_ds3_880) | round(0) }}'
+    s5156: '{{ states(''number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr'') | float(500) }}'
+    step_up_5156: 15
+- choose:
+  - conditions:
+    - condition: template
+      value_template: '{{ grid < (tampon * -1) }}'
+    - condition: state
+      entity_id: input_boolean.zero_export_ds3_actif
+      state: 'on'
+    sequence:
+    - if:
+      - condition: template
+        value_template: '{{ (([floor, s4541 - step_down] | max | round(0)) | int(0)) != (s4541 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [floor, s4541 - step_down] | max | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX24541_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([floor, s9138 - step_down] | max | round(0)) | int(0)) != (s9138 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [floor, s9138 - step_down] | max | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX59138_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([floor, s2916 - step_down_880] | max | round(0)) | int(0)) != (s2916 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [floor, s2916 - step_down_880] | max | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX52916_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([floor, s9839 - step_down_880] | max | round(0)) | int(0)) != (s9839 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [floor, s9839 - step_down_880] | max | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX39839_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([floor, s5156 - step_down] | max | round(0)) | int(0)) != (s5156 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [floor, s5156 - step_down] | max | round(0) }}'
+        target:
+          entity_id: number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr
+  - conditions:
+    - condition: template
+      value_template: '{{ grid > 0 }}'
+    - condition: state
+      entity_id: input_boolean.zero_export_ds3_actif
+      state: 'on'
+    sequence:
+    - if:
+      - condition: template
+        value_template: '{{ (([ceiling, s4541 + step_up] | min | round(0)) | int(0)) != (s4541 | int(0))
+          }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [ceiling, s4541 + step_up] | min | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX24541_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([ceiling, s9138 + step_up_9138] | min | round(0)) | int(0)) != (s9138 |
+          int(0)) }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [ceiling, s9138 + step_up_9138] | min | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX59138_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([ceiling, s2916 + step_up_880_2916] | min | round(0)) | int(0)) != (s2916
+          | int(0)) }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [ceiling, s2916 + step_up_880_2916] | min | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX52916_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([ceiling, s9839 + step_up_880_9839] | min | round(0)) | int(0)) != (s9839
+          | int(0)) }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [ceiling, s9839 + step_up_880_9839] | min | round(0) }}'
+        target:
+          entity_id: number.inverter_XXXXXXX39839_maxpwr
+    - if:
+      - condition: template
+        value_template: '{{ (([ceiling, s5156 + step_up_5156] | min | round(0)) | int(0)) != (s5156 |
+          int(0)) }}'
+      then:
+      - action: number.set_value
+        data:
+          value: '{{ [ceiling, s5156 + step_up_5156] | min | round(0) }}'
+        target:
+          entity_id: number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr
+  default:
+  - condition: state
+    entity_id: input_boolean.zero_export_ds3_actif
+    state: 'off'
+  - condition: or
+    conditions:
+    - condition: numeric_state
+      entity_id: number.inverter_XXXXXXX24541_maxpwr
+      below: 500
+    - condition: numeric_state
+      entity_id: number.inverter_XXXXXXX59138_maxpwr
+      below: 500
+    - condition: numeric_state
+      entity_id: number.inverter_XXXXXXX52916_maxpwr
+      below: 500
+    - condition: numeric_state
+      entity_id: number.inverter_XXXXXXX39839_maxpwr
+      below: 500
+    - condition: numeric_state
+      entity_id: number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr
+      below: 500
+  - action: number.set_value
+    data:
+      value: 500
+    target:
+      entity_id: number.inverter_XXXXXXX24541_maxpwr
+  - action: number.set_value
+    data:
+      value: 500
+    target:
+      entity_id: number.inverter_XXXXXXX59138_maxpwr
+  - action: number.set_value
+    data:
+      value: 500
+    target:
+      entity_id: number.inverter_XXXXXXX52916_maxpwr
+  - action: number.set_value
+    data:
+      value: 500
+    target:
+      entity_id: number.inverter_XXXXXXX39839_maxpwr
+  - action: number.set_value
+    data:
+      value: 500
+    target:
+      entity_id: number.garage_garmurar_25156_inverter_XXXXXXX25156_maxpwr
+mode: single
